@@ -11,36 +11,38 @@
 // @grant        GM_openInTab
 // @grant        unsafeWindow
 // @icon         http://cdn.urongda.com/images/normal/medium/beijing-university-of-technology-logo-1024px.png
-// @version      0.3.1
+// @version      0.3.2
 // @updateURL    https://cdn.jsdelivr.net/gh/DeepslateBricks/Advanced-BJUT-Online/advanced-bjut-online.js
 // @downloadURL  https://cdn.jsdelivr.net/gh/DeepslateBricks/Advanced-BJUT-Online/advanced-bjut-online.js
 // ==/UserScript==
 
-// 使用方式：安装 Tampermonkey（https://www.tampermonkey.net/index.php?locale=zh_cn）后将本脚本添加到 Tampermonkey 中。
-// 功能：
-// 1. 教务系统 - 学生学业情况查询
-//      - 优化修读情况显示
-//      - 记录并展示学分加权平均分历史
-//      - 提供加权平均分试算面板
-// 2. 教务系统 - 学生成绩查询
-//      - 添加成绩更新监测按钮，变更时桌面通知
-// 3. 教务系统 - 学生课表查询
-//      - 提供优化的 PDF 打印样式
-// 4. 校门户站首页
-//      - 优化左下角工具区域排列顺序
-// 5. 教务系统 - 隐藏教务首页照片
-// 6. 教务系统 - 点击左上角页面名称可退回主页
-// 7. 教务系统 - 个人信息页
-//      - 表格可拖拽调整高度
-// 8. WebVPN 功能
-//      - WebVPN 首页左下角添加“保持会话活跃”按钮
-//        Note: 可以避免长时间不操作导致退出登录；使用成绩监测功能也可以保持会话活跃
-//      - 延长 WebVPN Cookies 有效期
-//        Note: 此功能在 Tampermonkey BETA 下可用，可以避免退出浏览器后登陆状态丢失
+//     █████╗ ██████╗ ██╗   ██╗ █████╗ ███╗   ██╗ ██████╗███████╗██████╗                    
+//    ██╔══██╗██╔══██╗██║   ██║██╔══██╗████╗  ██║██╔════╝██╔════╝██╔══██╗                   
+//    ███████║██║  ██║██║   ██║███████║██╔██╗ ██║██║     █████╗  ██║  ██║                   
+//    ██╔══██║██║  ██║╚██╗ ██╔╝██╔══██║██║╚██╗██║██║     ██╔══╝  ██║  ██║                   
+//    ██║  ██║██████╔╝ ╚████╔╝ ██║  ██║██║ ╚████║╚██████╗███████╗██████╔╝                   
+//    ╚═╝  ╚═╝╚═════╝   ╚═══╝  ╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝╚══════╝╚═════╝                    
+//                                                                                          
+//    ██████╗      ██╗██╗   ██╗████████╗     ██████╗ ███╗   ██╗██╗     ██╗███╗   ██╗███████╗
+//    ██╔══██╗     ██║██║   ██║╚══██╔══╝    ██╔═══██╗████╗  ██║██║     ██║████╗  ██║██╔════╝
+//    ██████╔╝     ██║██║   ██║   ██║       ██║   ██║██╔██╗ ██║██║     ██║██╔██╗ ██║█████╗  
+//    ██╔══██╗██   ██║██║   ██║   ██║       ██║   ██║██║╚██╗██║██║     ██║██║╚██╗██║██╔══╝  
+//    ██████╔╝╚█████╔╝╚██████╔╝   ██║       ╚██████╔╝██║ ╚████║███████╗██║██║ ╚████║███████╗
+//    ╚═════╝  ╚════╝  ╚═════╝    ╚═╝        ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝╚═╝  ╚═══╝╚══════╝
+//                                                                                          
+//     感谢您使用 Advanced BJUT Online 插件 - 更好的北京工业大学教务 / 门户使用体验，
+//     欢迎您在我们的网站 https://deepslatebricks.github.io/Advanced-BJUT-Online/ 获取更多信息！
 
 (function () {
     "use strict";
+    // 将下方的值设为 true 以禁用“优化修读情况显示”，即展示为原始样式
     const disableOptimizedScorePanel = false;
+
+    // [ 请谨慎使用以下功能 ]
+    // 将下方的值设为 true 以避免在学习通观看课程视频时、鼠标移出窗口自动停止播放。
+    const preventXuexitongCourseOverDetecting = false;
+    // 您还可以在代理中设置 REJECT detect.chaoxing.com 以避免因为错误检测“多设备登录”而被持续踢出页面的问题。
+    // 这不是一个刷课功能，仅用于修复学习通本身影响观看课程视频的设计缺陷
 
     /**
      * @param {string} s
@@ -1045,5 +1047,17 @@ body { zoom: 0.5 !important; }
 .seacherDiv { display: none; }
 .ks_list > li { cursor: pointer; }
     `);
+    }
+
+    if (preventXuexitongCourseOverDetecting && location.href.startsWith('https://mooc1.chaoxing.com/mycourse/studentstudy')) {
+        // 劫持 addEventListener 避免 mouseout
+        const originalAddEventListener = EventTarget.prototype.addEventListener;
+        EventTarget.prototype.addEventListener = function(type, listener, options) {
+            if (type == 'mouseout') {
+                // console.log('An element is trying to add mouseout event:', this, listener);
+                return undefined;
+            }
+            return originalAddEventListener.apply(this, arguments);
+        };
     }
 })();
