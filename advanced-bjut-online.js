@@ -11,7 +11,7 @@
 // @grant        GM_openInTab
 // @grant        unsafeWindow
 // @icon         http://cdn.urongda.com/images/normal/medium/beijing-university-of-technology-logo-1024px.png
-// @version      0.3.2
+// @version      0.3.3
 // @updateURL    https://cdn.jsdelivr.net/gh/DeepslateBricks/Advanced-BJUT-Online/advanced-bjut-online.js
 // @downloadURL  https://cdn.jsdelivr.net/gh/DeepslateBricks/Advanced-BJUT-Online/advanced-bjut-online.js
 // ==/UserScript==
@@ -99,7 +99,7 @@
         $("#observeNew")?.addEventListener("click", () => {
             if (onObserve) return;
             onObserve = true;
-            $("#observeNew")?.setAttribute("disabled");
+            $("#observeNew")?.setAttribute("disabled", "");
             $("title") && ($("title").innerText = "🤖 学生成绩查询");
             let worker = null;
             try {
@@ -341,15 +341,18 @@
             };
 
             try {
-                const text = alertBox.innerText || alertBox.textContent;
-                const nameMatch = text.match(/(.*?)同学/);
-                const timeMatch = text.match(/统计时间\s*([^之前有效]+)/);
-                const gpaMatch = text.match(/学分加权平均分\s*([\d.]+)/);
-                const totalMatch = text.match(/计划总课程\s*(\d+)/);
-                const passedMatch = text.match(/通过\s*(\d+)/);
-                const failedMatch = text.match(/未通过\s*(\d+)/);
-                const unstudiedMatch = text.match(/未修\s*(\d+)/);
-                const studyingMatch = text.match(/在读\s*(\d+)/);
+                const rawText = (alertBox.innerText || alertBox.textContent).replace(/\s+/g, ' ');
+                const [inPlanText = '', outPlanText = ''] = rawText.split('计划外');
+
+                const nameMatch = inPlanText.match(/(.*?)同学/);
+                const timeMatch = inPlanText.match(/统计时间[：:\s]*(.*?)之前有效/);
+                const gpaMatch = inPlanText.match(/学分加权平均分[：:\s]*([\d.]+)/);
+
+                const totalMatch = inPlanText.match(/计划总课程[：:\s]*(\d+)/);
+                const passedMatch = inPlanText.match(/(?<!未)通过[：:\s]*(\d+)/);
+                const failedMatch = inPlanText.match(/未通过[：:\s]*(\d+)/);
+                const unstudiedMatch = inPlanText.match(/未修[：:\s]*(\d+)/);
+                const studyingMatch = inPlanText.match(/在读[：:\s]*(\d+)/);
 
                 if (nameMatch) data.name = nameMatch[1].trim();
                 if (timeMatch) data.time = timeMatch[1].trim();
@@ -360,10 +363,9 @@
                 if (unstudiedMatch) data.unstudied = unstudiedMatch[1];
                 if (studyingMatch) data.studying = studyingMatch[1];
 
-                const parts = text.split('计划外');
-                if (parts.length > 1) {
-                    const epMatch = parts[1].match(/通过\s*(\d+)/);
-                    const efMatch = parts[1].match(/未通过\s*(\d+)/);
+                if (outPlanText) {
+                    const epMatch = outPlanText.match(/(?<!未)通过[：:\s]*(\d+)/);
+                    const efMatch = outPlanText.match(/未通过[：:\s]*(\d+)/);
                     if (epMatch) data.extraPassed = epMatch[1];
                     if (efMatch) data.extraFailed = efMatch[1];
                 }
